@@ -1,0 +1,22 @@
+-- Run after migration_v4.sql. Transfer-time claim + game rate limit column.
+alter table profiles add column if not exists last_game_at timestamptz;
+create or replace function claim_amt(uid uuid, amt numeric, bal numeric) returns numeric language plpgsql as $$
+declare p profiles; bonus numeric;
+begin
+  select * into p from profiles where id = uid for update;
+  if not found then raise exception 'NO_USER'; end if;
+  if p.mining_paid_at is null then raise exception 'NOTHING_TO_CLAIM'; end if;
+  amt := round(amt, 6);
+  if amt <= 0 then raise exception 'NOTHING_TO_CLAIM'; end if;
+  update profiles set app_balance = app_balance + amt, mining_pending = 0, mining_since = now(), onchain_balance = bal, onchain_checked_at = now() where id = uid;
+  insert into transactions(user_id, type, amount) values (uid, 'mining', amt);
+  if p.referred_by is not null then
+    bonus := round(amt * cfg('ref_percent') / 100, 6);
+    if bonus > 0 then
+      update profiles set app_balance = app_balance + bonus where id = p.referred_by;
+      insert into transactions(user_id, type, amount, ref_user) values (p.referred_by, 'referral', bonus, uid);
+    end if;
+  end if;
+  return amt;
+end $$;
+revoke all on function claim_amt(uuid, numeric, numeric) from public, anon, authenticated;

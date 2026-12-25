@@ -1,0 +1,1 @@
+{"name":"punch-app","version":"1.0.0","private":true,"scripts":{"test":"node test/test.js","gen:levels":"node scripts/gen-levels.js","webhook":"node scripts/set-webhook.js"},"engines":{"node":">=18"},"dependencies":{"@supabase/supabase-js":"^2.120.0","@ton/core":"^0.63.1","tweetnacl":"^1.0.3"}}
