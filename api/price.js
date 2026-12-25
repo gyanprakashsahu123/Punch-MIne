@@ -4,8 +4,8 @@ const G = 'https://api.geckoterminal.com/api/v2/networks/ton';
 const TF = { '1d': ['minute', 30, 48], '7d': ['hour', 4, 42], '30d': ['hour', 12, 60], All: ['day', 1, 90] }; // [unit, aggregate, candles]
 const cache = {};
 async function get(url) {
-  const r = await fetch(url, { headers: { accept: 'application/json;version=20230302' } });
-  if (!r.ok) throw new Error('PRICE_UNAVAILABLE');
+  const r = await fetch(url, { headers: { accept: 'application/json' } });
+  if (!r.ok) { console.error('GeckoTerminal', r.status, url); throw new Error('PRICE_UNAVAILABLE'); }
   return r.json();
 }
 async function cached(key, ttl, fn) {
@@ -17,9 +17,15 @@ async function getPrice(period) {
   const token = process.env.JETTON_MASTER, tf = TF[period] || TF['1d'];
   if (!token) return { live: false };
   const info = await cached('info', 30000, async () => {
-    const j = await get(`${G}/tokens/${token}`), a = j.data.attributes, top = j.data.relationships && j.data.relationships.top_pools.data[0];
-    if (!top || !a.price_usd) return { live: false };
-    return { live: true, pool: String(top.id).replace(/^ton_/, ''), price: Number(a.price_usd), mcap: Number(a.market_cap_usd || a.fdv_usd) || null, vol: Number(a.volume_usd && a.volume_usd.h24) || 0, liq: Number(a.total_reserve_in_usd) || 0 };
+    const j = await get(`${G}/tokens/${token}`), a = j.data.attributes;
+    let top = j.data.relationships && j.data.relationships.top_pools && j.data.relationships.top_pools.data[0], price = Number(a.price_usd);
+    if (!top || !price) { // fall back to the pool list of the token
+      const p = await get(`${G}/tokens/${token}/pools?page=1`), pool = p.data && p.data[0];
+      if (!pool) return { live: false };
+      top = { id: pool.id }; price = price || Number(pool.attributes.base_token_price_usd);
+    }
+    if (!price) return { live: false };
+    return { live: true, pool: String(top.id).replace(/^ton_/, ''), price, mcap: Number(a.market_cap_usd || a.fdv_usd) || null, vol: Number(a.volume_usd && a.volume_usd.h24) || 0, liq: Number(a.total_reserve_in_usd) || 0 };
   });
   if (!info.live) return { live: false };
   const series = await cached('ohlcv:' + period, 60000, async () => {
