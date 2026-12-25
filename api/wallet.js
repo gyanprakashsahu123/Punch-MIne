@@ -21,10 +21,10 @@ module.exports = route(async ({ uid, body }) => {
       if (!account || !proof) throw new Error('PROOF_BAD_FORMAT');
       if (!checkPayload(uid, proof.payload)) throw new Error('PROOF_PAYLOAD_EXPIRED'); // challenge older than 10 min, or not issued to this user
       const addr = proofOrThrow({ account, proof }, env('APP_DOMAIN'));
-      await rpc('set_wallet', { uid, addr, bal: await jettonBalance(addr) });
+      await rpc('set_wallet', { uid, addr, bal: 0 });
       return { state: await getState(uid) };
     }
-    case 'refresh': await refreshOnchain(uid, 30, true); return { state: await getState(uid) };
+    case 'refresh': return { state: await getState(uid) };
     case 'disconnect': await rpc('clear_wallet', { uid }); return { state: await getState(uid) };
     default: throw new Error('BAD_ACTION');
   }

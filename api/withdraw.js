@@ -10,8 +10,7 @@ module.exports = route(async ({ uid, body }) => {
   if (!process.env.JETTON_MASTER) throw new Error('WITHDRAW_DISABLED');
   env('ADMIN_GROUP_ID'); // fail before touching the balance if the group is not configured
   const amt = Number(body.amount); if (!(amt > 0) || !isFinite(amt)) throw new Error('BAD_AMOUNT');
-  await refreshOnchain(uid, 0, true);
-  const id = await rpc('request_withdrawal', { uid, amt }); // holding was just re-read from the chain
+  const id = await rpc('request_withdrawal', { uid, amt }); 
   await notify(id);
   return { id, state: await getState(uid) };
 });

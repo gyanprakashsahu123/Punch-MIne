@@ -25,8 +25,8 @@ module.exports = async (req, res) => {
           const w = await load(wid);
           if (act === 'pay') {
             note = `🙋 ${who} is paying this.`;
-            try { if (!(await holding(w)).ok) note += '\n⚠️ WARNING: user no longer holds 25% or changed wallet. Do not send; consider Reject.'; }
-            catch (e) { note += '\n⚠️ Could not re-check the holding.'; }
+            try { if (!(await holding(w)).ok) note += '\n⚠️ WARNING: the user changed wallet. Check before sending, or Reject.'; }
+            catch (e) { note += '\n⚠️ Could not re-check the wallet.'; }
             keys = [[{ text: '✅ Success', callback_data: `wd:ok:${wid}` }, { text: '❌ Reject', callback_data: `wd:no:${wid}` }]];
           } else if (act === 'ok') {
             note = `✅ Paid, marked by ${who}`;
